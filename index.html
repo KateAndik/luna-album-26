@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131b56">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive,nosnippet,noimageindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; media-src blob: data:; font-src blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<link rel="icon" href="data:,">
+<title>Лунный альбом ✦ 2026</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#ffefb9;text-align:center;background:radial-gradient(ellipse at 45% 110%,#854a98,transparent 70%),#131b56;min-height:100vh;min-height:100dvh;padding:24px;display:grid;place-items:center;font:600 17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(380px,100%)}h1{font:italic 700 clamp(30px,8vw,42px)/1.14 Georgia,serif;text-shadow:0 3px #ab205e;margin:8px 0 22px}
+p{margin:0 auto 18px;max-width:330px;color:#fff4fb}
+svg{width:min(165px,35vw,37vh);overflow:visible}
+path.twinkle{animation:lit 1.4s ease-in-out infinite alternate;transform-origin:center;transform-box:fill-box}
+@keyframes lit{from{transform:scale(.62)}to{transform:scale(1.11)}}
+@media(prefers-reduced-motion:reduce){.twinkle{animation:none!important}}
+#bar{margin:0 auto 1em;width:220px;max-width:100%;height:8px;background:#ffffff42;border-radius:20px;overflow:hidden}
+#bar span{display:block;width:2%;height:100%;border-radius:20px;background:#ffb1d5;transition:width .12s}
+button,input{font:inherit;border-radius:30px;padding:12px 20px;max-width:100%}
+button{color:#57163a;background:#ffb6d2;border:2px solid #ffefbe;box-shadow:0 4px #aa2767;cursor:pointer}
+input{display:block;width:100%;margin-bottom:14px;border:0;background:#fff5ee;color:#371841}
+</style></head>
+<body><main>
+<svg viewBox="0 0 160 145" fill="#ffdf87" aria-hidden="true">
+<path d="M88 8a62 62 0 1 0 51 84A55 55 0 0 1 88 8Z" stroke="#fff1ba" stroke-width="2"/>
+<path class="twinkle" fill="#fff5c3" d="M115 14Q117 44 140 46Q117 48 115 77Q113 48 90 46Q113 44 115 14"/>
+<path class="twinkle" fill="#fcbadc" d="M23 7Q24 21 36 22Q24 23 23 37Q22 23 10 22Q22 21 23 7"/>
+<path d="M81 128C36 98 72 80 81 99C91 80 126 98 81 128Z" fill="#fb659b" stroke="#fff7cf" stroke-width="3"/>
+</svg>
+<h1>Лунный альбом</h1>
+<p role="status" id="status">Открываем альбом…</p>
+<div id="bar"><span></span></div>
+<form id="recover" hidden>
+<input type="password" id="link" autocomplete="off" placeholder="Вставь ссылку целиком" aria-label="Полная ссылка" autocorrect="off" spellcheck="false">
+<button type="submit">Открыть альбом</button></form>
+<button id="retry" hidden>Загрузить ещё раз</button>
+<noscript><style>#bar,#status{display:none}</style>Открой ссылку в браузере с включённым JavaScript.</noscript>
+</main><script>
+(function(){
+ 'use strict';
+ const $=s=>document.querySelector(s),note=$('#status'),retry=$('#retry'),form=$('#recover'),bar=$('#bar');
+ const valid=key=>/^[a-f0-9]{64}$/i.test(key);
+ const missing=()=>{note.textContent='Для этого альбома нужна полная ссылка. Скопируй её вместе со всей частью после знака #.';form.hidden=false;bar.hidden=true};
+ form.onsubmit=e=>{
+   e.preventDefault();
+   const key=$('#link').value.trim().split('#').pop();
+   $('#link').value='';
+   if(!valid(key))return missing();
+   history.replaceState(null,'',location.pathname+'#'+key);
+   location.reload();
+ };
+ retry.onclick=()=>location.reload();
+ window.addEventListener('hashchange',()=>location.reload(),{once:true});
+ const secret=location.hash.slice(1);
+ if(!valid(secret))return missing();
+ if(!window.crypto?.subtle){
+   note.textContent='Открой полную ссылку в новой версии Safari или Chrome по HTTPS.';bar.hidden=true;return;
+ }
+ const fail=()=>{note.textContent='Альбом не загрузился. Проверь подключение к интернету и попробуй ещё раз.';bar.hidden=true;retry.hidden=false};
+ const req=new XMLHttpRequest();
+ req.open('GET','album.bin');req.responseType='arraybuffer';req.timeout=120000;
+ const expected=7378147;
+ req.onprogress=e=>{const progress=Math.min(98,Math.round(98*e.loaded/expected));$('#bar span').style.width=progress+'%';note.textContent='Открываем альбом… '+progress+'%'};
+ req.onerror=req.ontimeout=fail;
+ req.onload=async()=>{
+   if(req.status!==200||!req.response||req.response.byteLength!==expected)return fail();
+   try{
+     const bytes=new Uint8Array(req.response);
+     const k=await crypto.subtle.importKey('raw',Uint8Array.from(secret.match(/../g),v=>parseInt(v,16)),'AES-GCM',false,['decrypt']);
+     const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12)},k,bytes.subarray(12));
+     const metaEnd=4+new DataView(data).getUint32(0);
+     const {body,types}=JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,metaEnd-4)));
+     let offset=metaEnd;
+     const resources=types.map(([type,size])=>{
+       const blob=new Blob([new Uint8Array(data,offset,size)],{type});
+       offset+=size;
+       return URL.createObjectURL(blob);
+     });
+     const html=body.replace(/__LOCAL_FILE_(\d+)__/g,(_,idx)=>resources[idx]);
+     document.open();
+     document.write(html);
+     document.close();
+   }catch(e){missing()}
+ };
+ req.send();
+})();
+</script></body></html>
